@@ -1,0 +1,18 @@
+:root{--ink:#25332f;--accent:#3f6f93;--panel:#ffffffd6;--line:#25332f1f;--shadow:0 18px 50px #25332f1f}
+*{box-sizing:border-box}
+html,body,#root{width:100%;height:100%;margin:0;overflow:hidden}
+body{background:#fff;color:var(--ink);font-family:Inter,"SF Pro Display","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+.app-shell{position:relative;width:100%;height:100%;min-height:100dvh;background:#fff;display:grid;place-items:center}
+.stage{position:relative;transition:width .7s cubic-bezier(.65,0,.35,1),height .7s cubic-bezier(.65,0,.35,1),border-radius .7s,box-shadow .7s}
+.is-hero .stage{border-radius:6px;overflow:hidden;box-shadow:0 30px 80px #1b355033}
+.is-shot .stage{transition:none;border-radius:0;box-shadow:none}
+.scene-canvas{position:absolute!important;inset:0;cursor:grab;touch-action:none}
+.scene-canvas:active{cursor:grabbing}
+.scene-hint{position:absolute;left:50%;transform:translate(-50%);bottom:max(20px,env(safe-area-inset-bottom));z-index:2;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);box-shadow:var(--shadow);backdrop-filter:blur(18px);color:#25332fb8;font-size:12px;letter-spacing:.04em;pointer-events:none;white-space:nowrap}
+.mode-toggle{position:absolute;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:3;min-height:40px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--panel);box-shadow:var(--shadow);backdrop-filter:blur(18px);color:var(--accent);font:600 13px/1 inherit;letter-spacing:.06em;cursor:pointer;transition:transform .16s,background .16s}
+.mode-toggle:hover{background:#fff;transform:translateY(-1px)}
+.panel-wrap>div{top:max(10px,env(safe-area-inset-top))!important;right:max(10px,env(safe-area-inset-right))!important}
+.preset-switch{position:absolute;left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:3;display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--panel);box-shadow:var(--shadow);backdrop-filter:blur(18px)}
+.preset-switch button{min-height:34px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:#25332fa8;font:600 13px/1 inherit;letter-spacing:.06em;cursor:pointer;transition:background .2s,color .2s}
+.preset-switch button:hover{color:var(--ink)}
+.preset-switch button.on{background:#25332f;color:#fff}

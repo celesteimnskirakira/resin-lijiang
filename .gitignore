@@ -1,0 +1,6 @@
+node_modules
+dist
+.DS_Store
+.vercel
+# 参考照片和开发截图：照片是别人拍的，有版权，不进仓库
+ref/
