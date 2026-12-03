@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { Scene } from './scene/Scene'
 import { QUALITY } from './world/shared'
 import { PRESETS } from './world/presets'
+import { loadKarst } from './world/karstLoader'
 
 const params = new URLSearchParams(location.search)
 // 开发用：?shot 时固定画布尺寸，稳定后把画面存到 ref/<name>.png，方便和参考图并排看
@@ -25,12 +26,19 @@ function initialQuality() {
 }
 const DOWNGRADE = { high: 'medium', medium: 'low', low: 'low' }
 
-/** 页面稳定几秒后再开始看帧率（避开刚加载时生成山峰的那几秒卡顿），一直掉帧就降一档 */
+/** 山峰生成好、页面再稳定几秒后才开始看帧率（避开加载时的卡顿），一直掉帧就降一档 */
 function AutoQuality({ quality, onDowngrade }) {
   const [armed, setArmed] = useState(false)
   useEffect(() => {
-    const t = setTimeout(() => setArmed(true), 8000)
-    return () => clearTimeout(t)
+    let t
+    let alive = true
+    loadKarst().then(() => {
+      if (alive) t = setTimeout(() => setArmed(true), 6000)
+    })
+    return () => {
+      alive = false
+      clearTimeout(t)
+    }
   }, [])
   if (!armed || quality === 'low') return null
   return <PerformanceMonitor ms={400} iterations={10} bounds={() => [24, 55]} flipflops={1} onDecline={() => onDowngrade(DOWNGRADE[quality])} />

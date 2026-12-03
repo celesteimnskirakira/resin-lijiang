@@ -13,8 +13,7 @@ import { MistStirrer } from './VolumetricMist'
 import { Fish } from './underwater/Fish'
 import { Plants } from './underwater/Plants'
 import { patchKarst } from '../world/karstShader'
-import { TOWERS } from '../world/karst'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { loadKarst } from '../world/karstLoader'
 import { Effects } from './Effects'
 
 const { halfW, halfD, radius, bottom, base } = BLOCK
@@ -80,34 +79,16 @@ function lumpyBlob(detail = 1, seed = 5) {
 }
 
 // ---------------- 喀斯特峰丛 ----------------
-/** 在多个 Web Worker 里并行生成峰（距离场 + MarchingCubes），全部生成完再一起显示 */
-function useKarst(foliage) {
+/** 峰在 karstLoader 里只生成一次，这里等它好了拿来用 */
+function useKarst() {
   const [karst, setKarst] = useState(null)
   useEffect(() => {
-    const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1))
-    const total = TOWERS.length
-    const jobs = Array.from({ length: n }, (_, w) => Array.from({ length: total }, (_, i) => i).filter((i) => i % n === w))
-    const results = []
-    const t0 = performance.now()
-    const workers = jobs.map((indices) => {
-      const worker = new Worker(new URL('../world/karst.worker.js', import.meta.url), { type: 'module' })
-      worker.onmessage = (e) => {
-        const g = new THREE.BufferGeometry()
-        for (const [name, a] of Object.entries(e.data.attrs)) g.setAttribute(name, new THREE.BufferAttribute(a.array, a.itemSize))
-        results.push({ geometry: g, spots: e.data.spots })
-        worker.terminate()
-        if (results.length === jobs.length) {
-          const geometry = mergeGeometries(results.map((r) => r.geometry))
-          geometry.computeBoundingSphere()
-          if (import.meta.env.DEV) console.log('[karst] built in', Math.round(performance.now() - t0), 'ms with', n, 'workers')
-          setKarst({ geometry, spots: results.flatMap((r) => r.spots) })
-        }
-      }
-      worker.postMessage({ foliage, indices })
-      return worker
-    })
-    return () => workers.forEach((w) => w.terminate())
-  }, [foliage])
+    let alive = true
+    loadKarst().then((k) => alive && setKarst(k))
+    return () => {
+      alive = false
+    }
+  }, [])
   return karst
 }
 
@@ -594,7 +575,9 @@ export function Scene({ settings, quality, preset }) {
   const refractTex = useRefraction(quality.refract)
   const heightNoKarst = useMemo(() => buildHeightTexture(256, false), [])
   const heightWithKarst = useMemo(() => buildHeightTexture(256, true), [])
-  const karst = useKarst(quality.foliage / 9000)
+  const karst = useKarst()
+  // 画质低时山上的灌木团只用一部分
+  const karstSpots = useMemo(() => (karst ? karst.spots.filter((_, i) => ((i * 2654435761) % 1000) / 1000 < quality.foliage / 9000) : NO_SPOTS), [karst, quality.foliage])
   const heightTex = karst ? heightWithKarst : heightNoKarst
   const calm = useRef(0)
   const contact = useRef()
@@ -614,7 +597,7 @@ export function Scene({ settings, quality, preset }) {
       <Lights settings={settings} shadowSize={quality.shadow} preset={preset} />
       <Terrain res={quality.terrainRes} />
       {karst ? <Karst karst={karst} /> : null}
-      <Foliage count={quality.foliage} extra={karst ? karst.spots : NO_SPOTS} />
+      <Foliage count={quality.foliage} extra={karstSpots} />
       <Fish />
       <Plants density={quality.foliage / 9000} />
       <Bamboo clumps={quality.bamboo} />
