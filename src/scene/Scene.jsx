@@ -94,6 +94,21 @@ function useKarst() {
 
 const NO_SPOTS = []
 
+/** 山峰交给场景后，再等画面真正画出几帧（着色器编译完）才算准备好 */
+function ReadySignal({ active, onReady }) {
+  const frames = useRef(0)
+  const sent = useRef(false)
+  useFrame(() => {
+    if (!active || sent.current) return
+    frames.current++
+    if (frames.current >= 3) {
+      sent.current = true
+      onReady?.()
+    }
+  })
+  return null
+}
+
 function Karst({ karst }) {
   const material = useMemo(
     () => patchKarst(patchSurface(new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 }), surfaceUniforms), surfaceUniforms),
@@ -571,7 +586,7 @@ function Haze({ amount }) {
   return null
 }
 
-export function Scene({ settings, quality, preset }) {
+export function Scene({ settings, quality, preset, onReady }) {
   const refractTex = useRefraction(quality.refract)
   const heightNoKarst = useMemo(() => buildHeightTexture(256, false), [])
   const heightWithKarst = useMemo(() => buildHeightTexture(256, true), [])
@@ -590,6 +605,7 @@ export function Scene({ settings, quality, preset }) {
       <color attach="background" args={[PALETTE.background]} />
       <Clock />
       <DefaultView />
+      <ReadySignal active={!!karst} onReady={onReady} />
       <MistStirrer />
       <DevHook />
       <FollowCam />

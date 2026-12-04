@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { Scene } from './scene/Scene'
 import { QUALITY } from './world/shared'
 import { PRESETS } from './world/presets'
-import { loadKarst } from './world/karstLoader'
+import { loadKarst, onKarstProgress } from './world/karstLoader'
 
 const params = new URLSearchParams(location.search)
 // 开发用：?shot 时固定画布尺寸，稳定后把画面存到 ref/<name>.png，方便和参考图并排看
@@ -42,6 +42,19 @@ function AutoQuality({ quality, onDowngrade }) {
   }, [])
   if (!armed || quality === 'low') return null
   return <PerformanceMonitor ms={400} iterations={10} bounds={() => [24, 55]} flipflops={1} onDecline={() => onDowngrade(DOWNGRADE[quality])} />
+}
+
+/** 山峰生成好之前：画布模糊 + 中间一个转圈的提示 */
+function LoadingOverlay({ ready }) {
+  const [prog, setProg] = useState({ done: 0, total: 1 })
+  useEffect(() => onKarstProgress(setProg), [])
+  const pct = ready ? 100 : Math.round(10 + (prog.done / prog.total) * 85)
+  return (
+    <div className={`loading ${ready ? 'is-done' : ''}`} role="status" aria-live="polite" aria-hidden={ready}>
+      <div className="spinner" />
+      <div className="loading-text">正在生成漓江山峰 {pct}%</div>
+    </div>
+  )
 }
 
 function ShotCapture() {
@@ -98,10 +111,11 @@ export default function App() {
 
   const quality = QUALITY[p.画质]
   const [touch] = useState(() => matchMedia('(pointer: coarse)').matches)
+  const [ready, setReady] = useState(SHOT)
 
   return (
     <div className="app-shell">
-      <div className="stage" style={SHOT ? SHOT_SIZE : { width: '100vw', height: '100dvh' }}>
+      <div className={`stage ${ready ? '' : 'is-loading'}`} style={SHOT ? SHOT_SIZE : { width: '100vw', height: '100dvh' }}>
         <Canvas
           key={p.画质}
           className="scene-canvas"
@@ -111,11 +125,12 @@ export default function App() {
           gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.NoToneMapping, preserveDrawingBuffer: SHOT }}
         >
           <Suspense fallback={null}>
-            <Scene settings={settings} quality={quality} preset={preset} />
+            <Scene settings={settings} quality={quality} preset={preset} onReady={() => setReady(true)} />
             {SHOT ? <ShotCapture /> : <AutoQuality quality={p.画质} onDowngrade={(q) => setLeva({ 画质: q })} />}
           </Suspense>
         </Canvas>
       </div>
+      {SHOT ? null : <LoadingOverlay ready={ready} />}
       {SHOT ? null : (
         <>
           <div className="preset-switch" role="tablist">

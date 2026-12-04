@@ -9,6 +9,19 @@ import { TOWERS } from './karst'
 let promise = null
 export let karstReady = false
 
+// 进度：几个 worker 里完成了几个，给加载提示用
+const listeners = new Set()
+let progress = { done: 0, total: 1 }
+export function onKarstProgress(cb) {
+  listeners.add(cb)
+  cb(progress)
+  return () => listeners.delete(cb)
+}
+function report(done, total) {
+  progress = { done, total }
+  listeners.forEach((cb) => cb(progress))
+}
+
 export function loadKarst() {
   if (promise) return promise
   promise = new Promise((resolve) => {
@@ -16,6 +29,7 @@ export function loadKarst() {
     const jobs = Array.from({ length: n }, (_, w) => TOWERS.map((_, i) => i).filter((i) => i % n === w))
     const results = []
     const t0 = performance.now()
+    report(0, jobs.length)
     jobs.forEach((indices) => {
       const worker = new Worker(new URL('./karst.worker.js', import.meta.url), { type: 'module' })
       worker.onerror = (err) => console.error('[karst] worker failed:', err.message || err)
@@ -24,6 +38,7 @@ export function loadKarst() {
         for (const [name, a] of Object.entries(e.data.attrs)) g.setAttribute(name, new THREE.BufferAttribute(a.array, a.itemSize))
         results.push({ geometry: g, spots: e.data.spots })
         worker.terminate()
+        report(results.length, jobs.length)
         if (results.length === jobs.length) {
           const geometry = mergeGeometries(results.map((r) => r.geometry))
           geometry.computeBoundingSphere()
