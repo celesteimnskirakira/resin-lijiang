@@ -12,6 +12,8 @@ const params = new URLSearchParams(location.search)
 // 开发用：?shot 时固定画布尺寸，稳定后把画面存到 ref/<name>.png，方便和参考图并排看
 const SHOT = params.has('shot')
 const SHOT_SIZE = { width: 1200, height: 760 }
+// 录屏模式：?record 隐藏所有界面、不自动降画质；键盘 1/2 切场景，H 显示/隐藏界面
+const RECORD = params.has('record')
 
 // 按设备选初始画质：手机/触屏、内存小的用低画质，核数少的用中画质；?quality=low|medium|high 可手动指定
 function initialQuality() {
@@ -112,6 +114,17 @@ export default function App() {
   const quality = QUALITY[p.画质]
   const [touch] = useState(() => matchMedia('(pointer: coarse)').matches)
   const [ready, setReady] = useState(SHOT)
+  const [showUi, setShowUi] = useState(!RECORD)
+  useEffect(() => {
+    if (!RECORD) return
+    const onKey = (e) => {
+      const keys = Object.keys(PRESETS)
+      if (e.key === '1' || e.key === '2') choose(keys[Number(e.key) - 1])
+      if (e.key === 'h' || e.key === 'H') setShowUi((v) => !v)
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  })
 
   return (
     <div className="app-shell">
@@ -126,12 +139,13 @@ export default function App() {
         >
           <Suspense fallback={null}>
             <Scene settings={settings} quality={quality} preset={preset} onReady={() => setReady(true)} />
-            {SHOT ? <ShotCapture /> : <AutoQuality quality={p.画质} onDowngrade={(q) => setLeva({ 画质: q })} />}
+            {SHOT ? <ShotCapture /> : RECORD ? null : <AutoQuality quality={p.画质} onDowngrade={(q) => setLeva({ 画质: q })} />}
           </Suspense>
         </Canvas>
       </div>
       {SHOT ? null : <LoadingOverlay ready={ready} />}
-      {SHOT ? null : (
+      {SHOT || !showUi ? <Leva hidden /> : null}
+      {SHOT || !showUi ? null : (
         <>
           <div className="preset-switch" role="tablist">
             {Object.entries(PRESETS).map(([key, pr]) => (
